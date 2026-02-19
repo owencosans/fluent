@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>FLUENT — Business Math Drills</title>
+<meta name="description" content="15 min/day business math drills. Margins, percentages, ratios, time value, estimation. Make the easy stuff free.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fluent">
+<meta name="theme-color" content="#0d0d1a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { 
+    height: 100%; 
+    background: #0d0d1a; 
+    color: #e0e0f0; 
+    font-family: 'JetBrains Mono', 'SF Mono', monospace;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  body { padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom) 16px; }
+  #root { 
+    min-height: 100%; 
+    display: flex; 
+    justify-content: center; 
+    align-items: flex-start; 
+    padding: 24px 0;
+  }
+  input { -webkit-appearance: none; appearance: none; }
+  button { -webkit-tap-highlight-color: transparent; }
+
+  /* Add to homescreen banner */
+  .install-hint {
+    background: #1a1a2e;
+    border: 1px solid #2a2a3e;
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 12px;
+    color: #6a6a8a;
+    text-align: center;
+    margin-top: 20px;
+    line-height: 1.5;
+  }
+  .install-hint strong { color: #8a8aaa; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+<script type="text/babel">
+const { useState, useEffect, useCallback, useRef } = React;
+
+// ─── Utilities ──────────────────────────────────────────────────────────────
+
+const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const fmt = (n) => {
+  if (Math.abs(n) >= 1e9) return "$" + (n / 1e9).toFixed(1) + "B";
+  if (Math.abs(n) >= 1e6) return "$" + (n / 1e6).toFixed(0) + "M";
+  if (Math.abs(n) >= 1e3) return "$" + (n / 1e3).toFixed(0) + "K";
+  return "$" + n.toFixed(n % 1 === 0 ? 0 : 2);
+};
+const TOLERANCE = 0.02;
+
+function checkAnswer(userAnswer, correctAnswer) {
+  const parsed = parseFloat(userAnswer.replace(/[$,%MBKmkb\s]/g, ""));
+  if (isNaN(parsed)) return false;
+  if (correctAnswer === 0) return Math.abs(parsed) < 0.5;
+  return Math.abs((parsed - correctAnswer) / correctAnswer) <= TOLERANCE;
+}
+
+// ─── Problem Generators ─────────────────────────────────────────────────────
+
+function generateMarginProblem() {
+  const type = rand(0, 6);
+  switch (type) {
+    case 0: {
+      const rev = pick([80, 120, 150, 200, 240, 300, 350, 450, 500, 600, 750, 900]);
+      const margin = pick([8, 10, 12, 15, 18, 20, 22, 25, 30, 35, 40]);
+      const ebitda = rev * margin / 100;
+      return { question: "Revenue is " + fmt(rev*1e6) + ". EBITDA margin is " + margin + "%. What is EBITDA?", answer: ebitda, unit: "$M", display: fmt(ebitda*1e6) };
+    }
+    case 1: {
+      const rev = pick([100, 150, 200, 250, 300, 400, 500, 800]);
+      const ebitda = pick([10, 15, 20, 25, 30, 40, 50, 60, 75, 80, 100, 120]);
+      const margin = (ebitda / rev) * 100;
+      return { question: "Revenue is " + fmt(rev*1e6) + ". EBITDA is " + fmt(ebitda*1e6) + ". What is the EBITDA margin?", answer: Math.round(margin*10)/10, unit: "%", display: (Math.round(margin*10)/10) + "%" };
+    }
+    case 2: {
+      const price = pick([8, 12, 15, 20, 25, 30, 45, 50, 75, 100, 150]);
+      const cost = pick([3, 5, 6, 7, 8, 10, 12, 15, 18, 20, 25, 30, 40, 50, 60].filter(c => c < price));
+      const gm = ((price - cost) / price) * 100;
+      return { question: "Price is $" + price + ". Cost is $" + cost + ". Gross margin %?", answer: Math.round(gm*10)/10, unit: "%", display: (Math.round(gm*10)/10) + "%" };
+    }
+    case 3: {
+      const rev = pick([50, 80, 100, 120, 150, 200, 250, 300, 400, 500]);
+      const cogsPct = pick([40, 45, 50, 55, 60, 65, 70]);
+      const gp = rev * (1 - cogsPct / 100);
+      return { question: "Revenue " + fmt(rev*1e6) + ". COGS is " + cogsPct + "% of revenue. Gross Profit?", answer: gp, unit: "$M", display: fmt(gp*1e6) };
+    }
+    case 4: {
+      const units = pick([500, 1000, 2000, 5000, 10000, 50000, 100000]);
+      const price = pick([5, 8, 10, 12, 15, 20, 25, 30, 50, 75, 100]);
+      const rev = units * price;
+      return { question: units.toLocaleString() + " units at $" + price + " each. Total revenue?", answer: rev, unit: "$", display: fmt(rev) };
+    }
+    case 5: {
+      const rev = pick([100, 150, 200, 300, 400, 500]);
+      const cogs = pick([40, 50, 55, 60, 65, 70]);
+      const sga = pick([15, 20, 25, 30, 35]);
+      const op = rev - (rev * cogs / 100) - sga;
+      return { question: "Rev " + fmt(rev*1e6) + ", COGS " + cogs + "% of rev, SG&A " + fmt(sga*1e6) + " fixed. Operating profit?", answer: op, unit: "$M", display: fmt(op*1e6) };
+    }
+    default: {
+      const ebitda = pick([20, 30, 40, 50, 60, 75, 80, 100]);
+      const margin = pick([10, 12, 15, 18, 20, 25, 30]);
+      const rev = ebitda / (margin / 100);
+      return { question: "EBITDA " + fmt(ebitda*1e6) + " at " + margin + "% margin. Revenue?", answer: Math.round(rev), unit: "$M", display: fmt(Math.round(rev)*1e6) };
+    }
+  }
+}
+
+function generatePercentageProblem() {
+  const type = rand(0, 5);
+  switch (type) {
+    case 0: {
+      const base = pick([120, 150, 200, 240, 300, 340, 400, 450, 500, 600, 750, 800]);
+      const pct = pick([5, 8, 10, 12, 15, 18, 20, 25, 30, 35, 40]);
+      return { question: "What is " + pct + "% of " + fmt(base*1e6) + "?", answer: base*pct/100, unit: "$M", display: fmt(base*pct/100*1e6) };
+    }
+    case 1: {
+      const base = pick([150, 200, 250, 300, 400, 500, 600, 800]);
+      const part = pick([15, 20, 24, 30, 36, 40, 45, 50, 60, 75, 80, 100, 120, 150].filter(p => p < base));
+      const pct = (part / base) * 100;
+      return { question: fmt(part*1e6) + " is what % of " + fmt(base*1e6) + "?", answer: Math.round(pct*10)/10, unit: "%", display: (Math.round(pct*10)/10) + "%" };
+    }
+    case 2: {
+      const from = pick([150, 180, 200, 220, 250, 300, 350, 400, 500]);
+      const to = pick([180, 200, 220, 250, 270, 300, 350, 400, 450, 500, 550, 600, 650].filter(t => t > from));
+      const pctChange = ((to - from) / from) * 100;
+      return { question: "Revenue went from " + fmt(from*1e6) + " to " + fmt(to*1e6) + ". % increase?", answer: Math.round(pctChange*10)/10, unit: "%", display: (Math.round(pctChange*10)/10) + "%" };
+    }
+    case 3: {
+      const decline = pick([10, 15, 20, 25, 30, 33, 40, 50]);
+      const recovery = (decline / (100 - decline)) * 100;
+      return { question: "Revenue dropped " + decline + "%. What % growth gets back to original?", answer: Math.round(recovery*10)/10, unit: "%", display: (Math.round(recovery*10)/10) + "%" };
+    }
+    case 4: {
+      const from = pick([8, 10, 12, 14, 15, 18, 20, 22, 25]);
+      const to = pick([10, 12, 14, 15, 18, 20, 22, 25, 28, 30, 32, 35].filter(t => t > from));
+      const bps = (to - from) * 100;
+      return { question: "Margin improved from " + from + "% to " + to + "%. How many basis points?", answer: bps, unit: "bps", display: bps + " bps" };
+    }
+    default: {
+      const base = pick([80, 100, 120, 150, 200, 250, 300]);
+      const growth = pick([5, 8, 10, 12, 15, 20, 25]);
+      const newVal = base * (1 + growth / 100);
+      return { question: fmt(base*1e6) + " grows by " + growth + "%. New value?", answer: Math.round(newVal*10)/10, unit: "$M", display: fmt(Math.round(newVal*10)/10*1e6) };
+    }
+  }
+}
+
+function generateRatioProblem() {
+  const type = rand(0, 4);
+  switch (type) {
+    case 0: {
+      const rev = pick([100, 150, 200, 250, 300, 400, 500, 600, 750, 800, 1000]);
+      const emps = pick([200, 400, 500, 600, 800, 1000, 1500, 2000, 2500, 3000, 4000, 5000]);
+      const rpe = (rev * 1e6) / emps;
+      return { question: fmt(rev*1e6) + " revenue, " + emps.toLocaleString() + " employees. Rev/employee?", answer: Math.round(rpe/1000), unit: "$K", display: fmt(rpe) };
+    }
+    case 1: {
+      const units = pick([50000, 100000, 200000, 500000, 1000000, 2000000]);
+      const stores = pick([50, 100, 150, 200, 300, 400, 500, 800]);
+      const ups = Math.round(units / stores);
+      return { question: (units/1000).toFixed(0) + "K units across " + stores + " stores. Units/store?", answer: ups, unit: "", display: ups.toLocaleString() };
+    }
+    case 2: {
+      const revA = pick([200, 300, 400, 500, 600]);
+      const empA = pick([500, 800, 1000, 1200, 1500, 2000]);
+      const revB = pick([100, 150, 200, 250, 300, 350].filter(r => r !== revA));
+      const empB = pick([300, 400, 500, 600, 700, 800, 1000].filter(e => e !== empA));
+      const rpeA = revA / empA; const rpeB = revB / empB;
+      const better = rpeA > rpeB ? "A" : "B";
+      const ratio = Math.max(rpeA, rpeB) / Math.min(rpeA, rpeB);
+      return { question: "A: " + fmt(revA*1e6) + " / " + empA.toLocaleString() + " people. B: " + fmt(revB*1e6) + " / " + empB.toLocaleString() + " people. More productive? (A or B)", answer: better === "A" ? 1 : 2, unit: "", display: better + " (" + (Math.round(ratio*100)/100) + "x)", customCheck: (input) => input.trim().toUpperCase() === better };
+    }
+    case 3: {
+      const cost = pick([500, 800, 1000, 1200, 1500, 2000, 2500, 3000, 4000, 5000]);
+      const units = pick([50, 100, 200, 250, 500, 1000, 2000, 5000, 10000]);
+      const cpu = cost * 1000 / units;
+      return { question: "Total cost " + fmt(cost*1e3) + ", " + units.toLocaleString() + " units. Cost/unit?", answer: Math.round(cpu*100)/100, unit: "$", display: "$" + (Math.round(cpu*100)/100).toFixed(2) };
+    }
+    default: {
+      const rev = pick([50, 80, 100, 120, 150, 200, 300, 400, 500]);
+      const sqft = pick([5000, 8000, 10000, 15000, 20000, 25000, 30000, 50000]);
+      const rpsf = (rev * 1e6) / sqft;
+      return { question: fmt(rev*1e6) + " revenue, " + (sqft/1000).toFixed(0) + "K sq ft. Rev/sq ft?", answer: Math.round(rpsf), unit: "$/sqft", display: "$" + Math.round(rpsf).toLocaleString() + "/sqft" };
+    }
+  }
+}
+
+function generateTVMProblem() {
+  const type = rand(0, 3);
+  switch (type) {
+    case 0: {
+      const rate = pick([4, 6, 8, 9, 10, 12, 15, 18, 24, 36]);
+      return { question: "At " + rate + "% growth, years to double? (Rule of 72)", answer: 72/rate, unit: "years", display: (72/rate) + " years" };
+    }
+    case 1: {
+      const base = pick([50, 80, 100, 120, 150, 200, 250, 300]);
+      const rate = pick([5, 8, 10, 12, 15, 20]);
+      const years = pick([2, 3, 4, 5]);
+      const fv = base * Math.pow(1 + rate / 100, years);
+      return { question: fmt(base*1e6) + " at " + rate + "% for " + years + " years. Future value? (nearest $M)", answer: Math.round(fv), unit: "$M", display: "~" + fmt(Math.round(fv)*1e6) };
+    }
+    case 2: {
+      const fv = pick([50, 80, 100, 120, 150, 200]);
+      const rate = pick([8, 10, 12, 15, 20]);
+      const years = pick([3, 4, 5, 6, 7, 8, 10]);
+      const pv = fv / Math.pow(1 + rate / 100, years);
+      return { question: fmt(fv*1e6) + " in " + years + " years. Discount rate " + rate + "%. Present value? (nearest $M)", answer: Math.round(pv), unit: "$M", display: "~" + fmt(Math.round(pv)*1e6) };
+    }
+    default: {
+      const cf = pick([10, 15, 20, 25, 30, 40, 50]);
+      const rate = pick([5, 8, 10, 12, 15]);
+      return { question: "Perpetuity: " + fmt(cf*1e6) + "/year forever at " + rate + "%. Value?", answer: Math.round(cf/(rate/100)), unit: "$M", display: fmt(Math.round(cf/(rate/100))*1e6) };
+    }
+  }
+}
+
+function generateEstimationProblem() {
+  return pick([
+    { question: "US GDP ~$28T. Healthcare ~18%. US healthcare market size?", answer: 5, unit: "$T", display: "~$5T" },
+    { question: "330M Americans, 130M households. Avg household size?", answer: 2.5, unit: "people", display: "~2.5" },
+    { question: "US ~4M births/year, ~330M pop. Births as % of pop?", answer: 1.2, unit: "%", display: "~1.2%" },
+    { question: "Amazon ~$575B rev, ~1.5M employees. Rev/employee?", answer: 383, unit: "$K", display: "~$383K" },
+    { question: "Apple ~$390B rev, ~$100B net income. Net margin?", answer: 26, unit: "%", display: "~26%" },
+    { question: "US ~$28T GDP, ~165M workers. GDP/worker?", answer: 170, unit: "$K", display: "~$170K" },
+    { question: "~4.5B global smartphone users. World pop ~8B. % with smartphones?", answer: 56, unit: "%", display: "~56%" },
+    { question: "Netflix ~270M subs at ~$14/mo avg. Annualized revenue?", answer: 45, unit: "$B", display: "~$45B" },
+    { question: "2% market share in a $500B market. Revenue?", answer: 10, unit: "$B", display: "$10B" },
+    { question: "S&P 500 total mkt cap ~$45T. Avg company mkt cap?", answer: 90, unit: "$B", display: "~$90B" },
+    { question: "~140M US housing units. Median ~$400K. Total market value?", answer: 56, unit: "$T", display: "~$56T" },
+    { question: "5% of 330M Americans buy a $50 product. Total revenue?", answer: 825, unit: "$M", display: "$825M" },
+    { question: "Starbucks ~36K stores. $1.5M/yr each. Total revenue?", answer: 54, unit: "$B", display: "~$54B" },
+    { question: "SaaS co: 10,000 customers at $50K ARR each. Total ARR?", answer: 500, unit: "$M", display: "$500M" },
+    { question: "150M US households. Avg electric bill ~$130/mo. Annual US residential electricity?", answer: 234, unit: "$B", display: "~$234B" },
+  ]);
+}
+
+const CATEGORIES = [
+  { id: "margin", name: "Margins & P&L", icon: "📊", generate: generateMarginProblem, color: "#E8463A" },
+  { id: "pct", name: "% Gymnastics", icon: "🔢", generate: generatePercentageProblem, color: "#D4892A" },
+  { id: "ratio", name: "Quick Ratios", icon: "\u2696\uFE0F", generate: generateRatioProblem, color: "#2A8FB5" },
+  { id: "tvm", name: "Time Value", icon: "\u23F3", generate: generateTVMProblem, color: "#5B8C3E" },
+  { id: "est", name: "Estimation", icon: "🎯", generate: generateEstimationProblem, color: "#7B5EA7" },
+];
+
+const QUESTIONS_PER_SESSION = 12;
+
+// ─── Streak Tracking (localStorage) ─────────────────────────────────────────
+
+function getStreak() {
+  try {
+    const data = JSON.parse(localStorage.getItem("fluent_streak") || "{}");
+    return data;
+  } catch { return {}; }
+}
+function recordSession(stats) {
+  const today = new Date().toISOString().slice(0, 10);
+  const data = getStreak();
+  if (!data.sessions) data.sessions = [];
+  data.sessions.push({ date: today, ...stats });
+  data.lastDate = today;
+
+  // Calculate streak
+  const dates = [...new Set(data.sessions.map(s => s.date))].sort().reverse();
+  let streak = 0;
+  const d = new Date();
+  for (let i = 0; i < 60; i++) {
+    const check = d.toISOString().slice(0, 10);
+    if (dates.includes(check)) { streak++; d.setDate(d.getDate() - 1); }
+    else if (i === 0) { d.setDate(d.getDate() - 1); continue; }
+    else break;
+  }
+  data.streak = streak;
+  localStorage.setItem("fluent_streak", JSON.stringify(data));
+  return data;
+}
+function getCurrentStreak() {
+  const data = getStreak();
+  return data.streak || 0;
+}
+
+// ─── Components ─────────────────────────────────────────────────────────────
+
+function Timer({ seconds, isRunning, isDanger }) {
+  const pct = Math.max(0, (seconds / 15) * 100);
+  return (
+    <div style={{ width: "100%", height: 6, background: "#1a1a2e", borderRadius: 3, overflow: "hidden" }}>
+      <div style={{
+        height: "100%", width: pct + "%", borderRadius: 3,
+        background: isDanger ? "#E8463A" : seconds <= 5 ? "#D4892A" : "#4a9eff",
+        transition: isRunning ? "width 1s linear" : "none",
+      }} />
+    </div>
+  );
+}
+
+function ScoreRing({ correct, total, size = 120 }) {
+  const pct = total === 0 ? 0 : correct / total;
+  const r = (size - 12) / 2;
+  const circ = 2 * Math.PI * r;
+  const offset = circ * (1 - pct);
+  const color = pct >= 0.8 ? "#5B8C3E" : pct >= 0.5 ? "#D4892A" : "#E8463A";
+  return (
+    <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
+      <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="#1a1a2e" strokeWidth={8} />
+      <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={8}
+        strokeLinecap="round" strokeDasharray={circ} strokeDashoffset={offset}
+        style={{ transition: "stroke-dashoffset 0.6s ease" }} />
+      <text x={size/2} y={size/2} textAnchor="middle" dominantBaseline="central"
+        style={{ transform: "rotate(90deg)", transformOrigin: "center", fontSize: size*0.28, fontWeight: 800, fill: "#e0e0f0", fontFamily: "'JetBrains Mono', monospace" }}>
+        {total === 0 ? "\u2014" : Math.round(pct * 100) + "%"}
+      </text>
+    </svg>
+  );
+}
+
+// ─── Main App ───────────────────────────────────────────────────────────────
+
+function App() {
+  const [screen, setScreen] = useState("home");
+  const [currentCat, setCurrentCat] = useState(null);
+  const [problem, setProblem] = useState(null);
+  const [input, setInput] = useState("");
+  const [timeLeft, setTimeLeft] = useState(15);
+  const [isActive, setIsActive] = useState(false);
+  const [result, setResult] = useState(null);
+  const [sessionStats, setSessionStats] = useState({ correct: 0, total: 0, times: [] });
+  const [questionNum, setQuestionNum] = useState(0);
+  const [showAnswer, setShowAnswer] = useState(false);
+  const [sessionMode, setSessionMode] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [streak, setStreak] = useState(getCurrentStreak());
+  const inputRef = useRef(null);
+  const timerRef = useRef(null);
+
+  const nextProblem = useCallback((cat) => {
+    const category = cat || pick(CATEGORIES);
+    const prob = category.generate();
+    prob.category = category;
+    setProblem(prob);
+    setInput("");
+    setResult(null);
+    setShowAnswer(false);
+    setTimeLeft(15);
+    setIsActive(true);
+    setTimeout(() => inputRef.current && inputRef.current.focus(), 80);
+  }, []);
+
+  const startSession = useCallback((cat) => {
+    setCurrentCat(cat);
+    setSessionMode(cat ? "category" : "mixed");
+    setSessionStats({ correct: 0, total: 0, times: [] });
+    setQuestionNum(0);
+    setHistory([]);
+    setScreen("drill");
+    nextProblem(cat);
+  }, [nextProblem]);
+
+  useEffect(() => {
+    if (!isActive || result) return;
+    timerRef.current = setInterval(() => {
+      setTimeLeft((t) => {
+        if (t <= 1) {
+          clearInterval(timerRef.current);
+          setResult("timeout");
+          setShowAnswer(true);
+          setIsActive(false);
+          setSessionStats((s) => ({ ...s, total: s.total + 1 }));
+          setHistory((h) => [...h, { ...problem, userAnswer: "\u2014", result: "timeout" }]);
+          return 0;
+        }
+        return t - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timerRef.current);
+  }, [isActive, result, problem]);
+
+  const submitAnswer = useCallback(() => {
+    if (!input.trim() || result) return;
+    clearInterval(timerRef.current);
+    setIsActive(false);
+    const timeTaken = 15 - timeLeft;
+    let isCorrect;
+    if (problem.customCheck) isCorrect = problem.customCheck(input);
+    else isCorrect = checkAnswer(input, problem.answer);
+    const r = isCorrect ? "correct" : "wrong";
+    setResult(r);
+    setShowAnswer(true);
+    setSessionStats((s) => ({
+      correct: s.correct + (isCorrect ? 1 : 0),
+      total: s.total + 1,
+      times: [...s.times, timeTaken],
+    }));
+    setHistory((h) => [...h, { ...problem, userAnswer: input, result: r, time: timeTaken }]);
+  }, [input, result, problem, timeLeft]);
+
+  const handleNext = useCallback(() => {
+    const newQ = questionNum + 1;
+    setQuestionNum(newQ);
+    if (newQ >= QUESTIONS_PER_SESSION) {
+      const data = recordSession({ correct: sessionStats.correct + (result === "correct" ? 0 : 0), total: sessionStats.total });
+      setStreak(data.streak || 0);
+      setScreen("results");
+    } else {
+      nextProblem(currentCat);
+    }
+  }, [questionNum, currentCat, nextProblem, sessionStats, result]);
+
+  const handleKeyDown = useCallback((e) => {
+    if (e.key === "Enter") {
+      if (result) handleNext();
+      else submitAnswer();
+    }
+  }, [result, handleNext, submitAnswer]);
+
+  // ─── Home Screen ─────────────────────────────────────
+
+  if (screen === "home") {
+    return (
+      <div style={{ maxWidth: 480, width: "100%" }}>
+        <div style={{ textAlign: "center", marginBottom: 40, paddingTop: 32 }}>
+          <div style={{
+            width: 56, height: 56, borderRadius: 14,
+            background: "linear-gradient(135deg, #2a7de1 0%, #4a9eff 100%)",
+            display: "inline-flex", alignItems: "center", justifyContent: "center",
+            fontSize: 28, fontWeight: 900, color: "#fff", marginBottom: 16
+          }}>F</div>
+          <h1 style={{ fontSize: 32, fontWeight: 900, letterSpacing: 8, margin: "0 0 4px" }}>FLUENT</h1>
+          <p style={{ fontSize: 13, color: "#6a6a8a", letterSpacing: 3, textTransform: "uppercase", margin: "0 0 8px" }}>Business Math Drills</p>
+          <p style={{ fontSize: 12, color: "#4a4a6a", margin: 0 }}>15 min/day \u00b7 12 questions \u00b7 make the easy stuff free</p>
+          {streak > 0 && (
+            <div style={{ marginTop: 16, fontSize: 14, color: "#D4892A", fontWeight: 700 }}>
+              🔥 {streak} day streak
+            </div>
+          )}
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
+          {CATEGORIES.map((cat) => (
+            <button key={cat.id} onClick={() => startSession(cat)}
+              style={{
+                background: "#12122a", border: "1.5px solid " + cat.color + "44", borderRadius: 12,
+                padding: "16px 12px", display: "flex", flexDirection: "column", alignItems: "center",
+                gap: 6, cursor: "pointer", transition: "all 0.2s", outline: "none", color: "#e0e0f0",
+              }}>
+              <span style={{ fontSize: 26 }}>{cat.icon}</span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: cat.color, fontFamily: "'JetBrains Mono', monospace", letterSpacing: 0.5 }}>{cat.name}</span>
+            </button>
+          ))}
+        </div>
+
+        <button onClick={() => startSession(null)}
+          style={{
+            width: "100%", padding: "14px 20px", background: "#2a7de1", color: "#fff",
+            border: "none", borderRadius: 10, fontSize: 14, fontWeight: 700, cursor: "pointer",
+            fontFamily: "'JetBrains Mono', monospace", letterSpacing: 0.5,
+          }}>
+          \u26A1 Mixed Drill \u2014 All Categories
+        </button>
+
+        <div className="install-hint">
+          <strong>Add to Home Screen:</strong> tap Share \u2192 "Add to Home Screen" for app-like access
+        </div>
+      </div>
+    );
+  }
+
+  // ─── Results Screen ──────────────────────────────────
+
+  if (screen === "results") {
+    const avgTime = sessionStats.times.length > 0
+      ? (sessionStats.times.reduce((a, b) => a + b, 0) / sessionStats.times.length).toFixed(1) : "\u2014";
+    return (
+      <div style={{ maxWidth: 520, width: "100%", paddingTop: 24 }}>
+        <h2 style={{ fontSize: 22, fontWeight: 800, textAlign: "center", marginBottom: 20, letterSpacing: 1 }}>Session Complete</h2>
+        
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: 20 }}>
+          <ScoreRing correct={sessionStats.correct} total={sessionStats.total} size={130} />
+        </div>
+
+        {streak > 0 && (
+          <div style={{ textAlign: "center", marginBottom: 20, fontSize: 15, color: "#D4892A", fontWeight: 700 }}>
+            🔥 {streak} day streak
+          </div>
+        )}
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 6, marginBottom: 24 }}>
+          {[
+            { v: sessionStats.correct + "/" + sessionStats.total, l: "Correct" },
+            { v: avgTime + "s", l: "Avg Time" },
+            { v: sessionStats.total - sessionStats.correct - history.filter(h => h.result === "timeout").length, l: "Wrong" },
+            { v: history.filter(h => h.result === "timeout").length, l: "Timeouts" },
+          ].map((s, i) => (
+            <div key={i} style={{ background: "#12122a", borderRadius: 10, padding: "12px 6px", textAlign: "center" }}>
+              <div style={{ fontSize: 18, fontWeight: 800 }}>{s.v}</div>
+              <div style={{ fontSize: 10, color: "#6a6a8a", marginTop: 3, textTransform: "uppercase", letterSpacing: 1 }}>{s.l}</div>
+            </div>
+          ))}
+        </div>
+
+        <div>
+          <h3 style={{ color: "#8a8a9a", fontSize: 12, textTransform: "uppercase", letterSpacing: 2, marginBottom: 10 }}>Review</h3>
+          {history.map((h, i) => (
+            <div key={i} style={{
+              background: "#12122a", borderRadius: 8, padding: "10px 12px", marginBottom: 6,
+              borderLeft: "3px solid " + (h.result === "correct" ? "#5B8C3E" : h.result === "timeout" ? "#D4892A" : "#E8463A"),
+            }}>
+              <div style={{ fontSize: 12, color: "#b0b0c0", marginBottom: 3 }}>
+                <span style={{ color: h.category.color, fontWeight: 600 }}>{h.category.icon} {h.category.name}</span>
+                {h.time && <span style={{ marginLeft: 8, color: "#6a6a7a" }}>{h.time}s</span>}
+              </div>
+              <div style={{ fontSize: 13, color: "#d0d0e0", marginBottom: 3, lineHeight: 1.4, fontFamily: "'Inter', sans-serif" }}>{h.question}</div>
+              <div style={{ fontSize: 12 }}>
+                {h.result === "correct" ? (
+                  <span style={{ color: "#5B8C3E" }}>\u2713 {h.display}</span>
+                ) : (
+                  <span>
+                    <span style={{ color: "#E8463A", textDecoration: "line-through", marginRight: 8 }}>{h.userAnswer}</span>
+                    <span style={{ color: "#5B8C3E" }}>\u2192 {h.display}</span>
+                  </span>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
+          <button onClick={() => setScreen("home")}
+            style={{ flex: "0 0 auto", padding: "12px 20px", background: "#1a1a2e", color: "#8a8a9a", border: "1.5px solid #2a2a3e", borderRadius: 10, fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "'JetBrains Mono', monospace" }}>
+            Home
+          </button>
+          <button onClick={() => startSession(currentCat)}
+            style={{ flex: 1, padding: "12px 20px", background: "#2a7de1", color: "#fff", border: "none", borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "'JetBrains Mono', monospace" }}>
+            {sessionMode === "mixed" ? "\u26A1 Again \u2014 Mixed" : "Again \u2014 " + ((currentCat && currentCat.name) || "")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // ─── Drill Screen ────────────────────────────────────
+
+  return (
+    <div style={{ maxWidth: 520, width: "100%", display: "flex", flexDirection: "column", gap: 18 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <button onClick={() => setScreen("home")}
+          style={{ background: "#1a1a2e", border: "none", color: "#6a6a8a", fontSize: 18, width: 36, height: 36, borderRadius: 8, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          \u2715
+        </button>
+        <div style={{ fontSize: 14, color: "#8a8a9a", fontWeight: 600 }}>
+          <span style={{ color: problem && problem.category && problem.category.color, fontWeight: 700 }}>{problem && problem.category && problem.category.icon}</span>
+          {" "}{questionNum + 1} / {QUESTIONS_PER_SESSION}
+        </div>
+        <div style={{ fontSize: 14, color: "#5B8C3E", fontWeight: 700 }}>{sessionStats.correct}\u2713</div>
+      </div>
+
+      <Timer seconds={timeLeft} isRunning={isActive} isDanger={result === "timeout"} />
+
+      <div style={{ background: "#12122a", borderRadius: 14, padding: "24px 20px", minHeight: 70 }}>
+        <div style={{ fontSize: 16, lineHeight: 1.6, color: "#d0d0e8", fontFamily: "'Inter', sans-serif", fontWeight: 500 }}>
+          {problem && problem.question}
+        </div>
+        <div style={{ fontSize: 11, color: "#5a5a6a", marginTop: 4 }}>Answer in {problem && problem.unit}</div>
+      </div>
+
+      <input ref={inputRef} type="text" inputMode="decimal" value={input}
+        onChange={(e) => setInput(e.target.value)} onKeyDown={handleKeyDown}
+        placeholder="Your answer..." disabled={!!result} autoComplete="off"
+        style={{
+          width: "100%", padding: "14px 16px", background: "#0a0a18",
+          border: "2px solid " + (result === "correct" ? "#5B8C3E" : result ? "#E8463A" : "#2a2a3e"),
+          borderRadius: 12, color: result === "correct" ? "#5B8C3E" : result ? "#E8463A" : "#e0e0f0",
+          fontSize: 20, fontWeight: 700, fontFamily: "'JetBrains Mono', monospace",
+          outline: "none", transition: "border-color 0.3s",
+        }} />
+
+      {showAnswer && (
+        <div style={{
+          padding: "12px 16px", borderRadius: 10, textAlign: "center",
+          background: result === "correct" ? "#5B8C3E18" : "#E8463A18",
+          border: "1px solid " + (result === "correct" ? "#5B8C3E44" : "#E8463A44"),
+        }}>
+          {result === "correct" && <div style={{ color: "#5B8C3E", fontWeight: 700, fontSize: 15 }}>\u2713 Correct</div>}
+          {result === "wrong" && <div style={{ color: "#E8463A", fontWeight: 700, fontSize: 15 }}>\u2717 Wrong</div>}
+          {result === "timeout" && <div style={{ color: "#D4892A", fontWeight: 700, fontSize: 15 }}>\u23F1 Time's up</div>}
+          <div style={{ color: "#b0b0c0", fontSize: 14, marginTop: 4 }}>
+            Answer: <span style={{ color: "#e0e0f0", fontWeight: 600 }}>{problem && problem.display}</span>
+          </div>
+        </div>
+      )}
+
+      {!result ? (
+        <button onClick={submitAnswer} disabled={!input.trim()}
+          style={{
+            width: "100%", padding: "14px", background: "#2a7de1", color: "#fff",
+            border: "none", borderRadius: 10, fontSize: 15, fontWeight: 700, cursor: "pointer",
+            fontFamily: "'JetBrains Mono', monospace", opacity: input.trim() ? 1 : 0.4,
+          }}>
+          Submit \u21B5
+        </button>
+      ) : (
+        <button onClick={handleNext} autoFocus
+          style={{
+            width: "100%", padding: "14px", background: "#1a1a2e", color: "#4a9eff",
+            border: "1.5px solid #2a7de144", borderRadius: 10, fontSize: 15, fontWeight: 700,
+            cursor: "pointer", fontFamily: "'JetBrains Mono', monospace",
+          }}>
+          {questionNum + 1 >= QUESTIONS_PER_SESSION ? "See Results" : "Next \u2192"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
